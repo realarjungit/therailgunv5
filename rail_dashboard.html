@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>RAIL · Railgun Investment Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,500;9..144,600;9..144,700;9..144,800&family=JetBrains+Mono:wght@400;500;600&family=Inter+Tight:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root{
+    --ivory: #f5f1e8;
+    --cream: #faf6ec;
+    --paper: #fffdf6;
+    --ink: #1a1f1c;
+    --ink-soft: #2d3530;
+    --muted: #6b6f68;
+    --line: #d9d2c1;
+    --line-soft: #e8e2d2;
+    --accent: #1f3d2e;      /* deep forest */
+    --accent-light: #2d5740;
+    --gold: #b8893d;
+    --rust: #c25a3e;
+    --rail-red: #e74c3c;
+    --good: #3a7d44;
+    --warn: #c79026;
+    --bad: #b14a3c;
+    --shadow: 0 1px 0 rgba(0,0,0,.04), 0 10px 30px -12px rgba(31,61,46,.10);
+  }
+
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:var(--ivory);color:var(--ink);font-family:'Inter Tight',sans-serif;-webkit-font-smoothing:antialiased;line-height:1.5}
+
+  /* paper grain overlay */
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:1;
+    background-image:
+      radial-gradient(circle at 20% 30%, rgba(184,137,61,.04) 0, transparent 50%),
+      radial-gradient(circle at 80% 70%, rgba(31,61,46,.04) 0, transparent 50%);
+    mix-blend-mode:multiply;
+  }
+
+  .wrap{max-width:1320px;margin:0 auto;padding:32px 28px 80px;position:relative;z-index:2}
+
+  /* ====== Top Bar ====== */
+  .topbar{display:flex;align-items:center;justify-content:space-between;padding:14px 22px;background:var(--paper);border:1px solid var(--line);border-radius:14px;margin-bottom:28px;box-shadow:var(--shadow)}
+  .brand{display:flex;align-items:center;gap:14px}
+  .brand-mark{width:38px;height:38px;background:var(--ink);color:var(--cream);display:flex;align-items:center;justify-content:center;font-family:'Fraunces',serif;font-weight:700;font-size:18px;border-radius:9px;letter-spacing:-.02em}
+  .brand-text{display:flex;flex-direction:column}
+  .brand-text .name{font-family:'Fraunces',serif;font-weight:600;font-size:18px;letter-spacing:-.02em;line-height:1}
+  .brand-text .sub{font-size:11px;color:var(--muted);letter-spacing:.12em;text-transform:uppercase;margin-top:4px}
+  .topbar-meta{display:flex;align-items:center;gap:24px;font-size:12px;color:var(--muted);font-family:'JetBrains Mono',monospace}
+  .topbar-meta .dot{width:7px;height:7px;border-radius:50%;background:var(--good);display:inline-block;margin-right:6px;box-shadow:0 0 0 4px rgba(58,125,68,.18);animation:pulse 2.6s infinite}
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 4px rgba(58,125,68,.18)}50%{box-shadow:0 0 0 7px rgba(58,125,68,.04)}}
+
+  /* ====== Hero ====== */
+  .hero{display:grid;grid-template-columns:1.4fr 1fr;gap:24px;margin-bottom:28px}
+  .hero-card{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:34px 36px;box-shadow:var(--shadow);position:relative;overflow:hidden}
+  .hero-card.primary{background:linear-gradient(135deg, #fffdf6 0%, #f5f1e8 100%)}
+
+  .eyebrow{font-size:11px;color:var(--accent);font-weight:600;letter-spacing:.18em;text-transform:uppercase;margin-bottom:14px;display:flex;align-items:center;gap:10px}
+  .eyebrow::after{content:"";flex:1;height:1px;background:var(--line);margin-left:6px}
+
+  .hero h1{font-family:'Fraunces',serif;font-weight:500;font-size:64px;line-height:1.02;letter-spacing:-.035em;margin-bottom:18px;color:var(--ink)}
+  .hero h1 em{font-style:italic;color:var(--accent);font-weight:400}
+  .hero .lede{font-size:16px;color:var(--ink-soft);max-width:540px;line-height:1.55;margin-bottom:24px}
+
+  .price-stack{display:flex;align-items:baseline;gap:18px;flex-wrap:wrap}
+  .price-now{font-family:'Fraunces',serif;font-size:72px;font-weight:500;letter-spacing:-.04em;color:var(--ink);line-height:1}
+  .price-meta{display:flex;flex-direction:column;gap:2px}
+  .price-change{font-size:14px;font-family:'JetBrains Mono',monospace;color:var(--good);font-weight:600}
+  .price-label{font-size:11px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase}
+
+  .quick-stats{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:28px;padding-top:24px;border-top:1px solid var(--line-soft)}
+  .qstat{display:flex;flex-direction:column;gap:4px}
+  .qstat .lbl{font-size:10px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase}
+  .qstat .val{font-family:'JetBrains Mono',monospace;font-size:16px;font-weight:500;color:var(--ink)}
+
+  /* score gauge */
+  .scoreboard{display:flex;flex-direction:column;gap:18px;justify-content:center}
+  .gauge-row{display:flex;align-items:center;gap:18px}
+  .gauge{position:relative;width:90px;height:90px;flex-shrink:0}
+  .gauge svg{transform:rotate(-90deg)}
+  .gauge .val{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:'Fraunces',serif;font-size:24px;font-weight:600;color:var(--ink)}
+  .gauge-meta{flex:1}
+  .gauge-meta .title{font-family:'Fraunces',serif;font-size:18px;font-weight:600;color:var(--ink);margin-bottom:2px}
+  .gauge-meta .desc{font-size:12px;color:var(--muted)}
+
+  .verdict{margin-top:8px;padding:14px 16px;background:var(--accent);color:var(--cream);border-radius:12px;display:flex;align-items:center;justify-content:space-between}
+  .verdict .label{font-size:10px;letter-spacing:.15em;text-transform:uppercase;opacity:.7}
+  .verdict .value{font-family:'Fraunces',serif;font-size:18px;font-weight:600;font-style:italic}
+
+  /* ====== Grid Section ====== */
+  .grid{display:grid;gap:24px;margin-bottom:28px}
+  .grid-3{grid-template-columns:repeat(3,1fr)}
+  .grid-2{grid-template-columns:1fr 1fr}
+  .grid-21{grid-template-columns:2fr 1fr}
+  .grid-12{grid-template-columns:1fr 2fr}
+
+  .card{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:28px;box-shadow:var(--shadow);position:relative}
+  .card-head{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:22px;gap:12px}
+  .card-head .title{font-family:'Fraunces',serif;font-size:22px;font-weight:600;letter-spacing:-.02em;color:var(--ink);line-height:1.1}
+  .card-head .sub{font-size:12px;color:var(--muted);margin-top:4px}
+
+  .metric-big{font-family:'Fraunces',serif;font-size:42px;font-weight:500;letter-spacing:-.03em;line-height:1;color:var(--ink);margin-bottom:6px}
+  .metric-sub{font-size:13px;color:var(--muted)}
+  .metric-trend{font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:600;padding:4px 8px;border-radius:5px;display:inline-block;margin-top:8px}
+  .metric-trend.up{color:var(--good);background:rgba(58,125,68,.08)}
+  .metric-trend.down{color:var(--bad);background:rgba(177,74,60,.08)}
+
+  /* tab buttons */
+  .tabs{display:flex;gap:4px;background:var(--ivory);padding:4px;border-radius:10px;margin-bottom:18px;border:1px solid var(--line-soft)}
+  .tab{flex:1;padding:8px 14px;background:transparent;border:none;cursor:pointer;font-family:'Inter Tight',sans-serif;font-size:12px;font-weight:500;color:var(--muted);border-radius:7px;transition:all .2s;letter-spacing:.02em}
+  .tab.active{background:var(--paper);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.06)}
+  .tab:hover:not(.active){color:var(--ink-soft)}
+
+  /* chart container */
+  .chart-box{position:relative;height:280px}
+  .chart-box.tall{height:340px}
+
+  /* ====== Catalysts Timeline ====== */
+  .timeline{position:relative;padding-left:6px}
+  .timeline::before{content:"";position:absolute;left:7px;top:8px;bottom:8px;width:1px;background:linear-gradient(to bottom, var(--line) 0%, var(--accent) 50%, var(--line) 100%)}
+  .tl-item{position:relative;padding:0 0 22px 32px;cursor:pointer;transition:opacity .2s}
+  .tl-item:hover{opacity:.85}
+  .tl-item::before{content:"";position:absolute;left:0;top:6px;width:15px;height:15px;border-radius:50%;background:var(--paper);border:2px solid var(--accent);transition:all .25s}
+  .tl-item.high::before{background:var(--accent);box-shadow:0 0 0 4px rgba(31,61,46,.12)}
+  .tl-item.transformational::before{background:var(--gold);border-color:var(--gold);box-shadow:0 0 0 5px rgba(184,137,61,.15)}
+  .tl-date{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;margin-bottom:3px}
+  .tl-title{font-family:'Fraunces',serif;font-size:16px;font-weight:600;color:var(--ink);margin-bottom:3px;line-height:1.2}
+  .tl-desc{font-size:13px;color:var(--ink-soft);line-height:1.5}
+
+  /* ====== Investment Thesis Cards ====== */
+  .thesis-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .thesis-card{background:var(--cream);border:1px solid var(--line-soft);border-radius:12px;padding:22px;transition:all .25s;cursor:default;position:relative;overflow:hidden}
+  .thesis-card:hover{transform:translateY(-3px);border-color:var(--accent);background:var(--paper);box-shadow:0 10px 30px -10px rgba(31,61,46,.15)}
+  .thesis-card .num{font-family:'Fraunces',serif;font-style:italic;font-size:42px;font-weight:400;color:var(--gold);line-height:1;margin-bottom:10px;opacity:.7}
+  .thesis-card .ttl{font-family:'Fraunces',serif;font-size:17px;font-weight:600;color:var(--ink);margin-bottom:8px;line-height:1.25}
+  .thesis-card .dtl{font-size:13px;color:var(--ink-soft);line-height:1.55}
+
+  /* Risks */
+  .risk-list{display:flex;flex-direction:column;gap:14px}
+  .risk{display:grid;grid-template-columns:80px 1fr;gap:18px;padding:16px;background:var(--cream);border-radius:10px;border-left:3px solid var(--line);transition:all .2s}
+  .risk.high{border-left-color:var(--bad)}
+  .risk.medium{border-left-color:var(--warn)}
+  .risk.low{border-left-color:var(--muted)}
+  .risk:hover{background:var(--paper)}
+  .risk-sev{font-size:10px;letter-spacing:.12em;text-transform:uppercase;font-weight:600;padding:4px 8px;border-radius:5px;height:fit-content;font-family:'JetBrains Mono',monospace}
+  .risk.high .risk-sev{color:var(--bad);background:rgba(177,74,60,.1)}
+  .risk.medium .risk-sev{color:var(--warn);background:rgba(199,144,38,.12)}
+  .risk.low .risk-sev{color:var(--muted);background:rgba(107,111,104,.1)}
+  .risk-title{font-family:'Fraunces',serif;font-size:15px;font-weight:600;color:var(--ink);margin-bottom:4px}
+  .risk-detail{font-size:13px;color:var(--ink-soft);line-height:1.5}
+
+  /* Price Predictions */
+  .pred-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:6px}
+  .pred-card{background:var(--cream);border:1px solid var(--line-soft);border-radius:12px;padding:20px;position:relative;transition:all .2s}
+  .pred-card:hover{border-color:var(--accent)}
+  .pred-card.bear{border-top:3px solid var(--bad)}
+  .pred-card.base{border-top:3px solid var(--muted)}
+  .pred-card.bull{border-top:3px solid var(--good)}
+  .pred-card.moon{border-top:3px solid var(--gold)}
+  .pred-label{font-size:10px;letter-spacing:.15em;text-transform:uppercase;color:var(--muted);font-weight:600;margin-bottom:8px}
+  .pred-price{font-family:'Fraunces',serif;font-size:34px;font-weight:600;color:var(--ink);line-height:1;margin-bottom:6px;letter-spacing:-.02em}
+  .pred-mult{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--accent);font-weight:600;margin-bottom:12px}
+  .pred-drivers{font-size:12px;color:var(--ink-soft);line-height:1.5}
+
+  /* Competitor Table */
+  .comp-table{width:100%;border-collapse:collapse;font-size:13px}
+  .comp-table th{text-align:left;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);padding:10px 12px;border-bottom:1px solid var(--line);font-weight:600}
+  .comp-table td{padding:14px 12px;border-bottom:1px solid var(--line-soft);font-family:'JetBrains Mono',monospace;color:var(--ink-soft)}
+  .comp-table tr.highlight td{background:rgba(31,61,46,.04);color:var(--ink);font-weight:600}
+  .comp-table tr.highlight td:first-child{font-family:'Fraunces',serif;font-style:italic;color:var(--accent)}
+  .comp-table td:first-child{font-family:'Inter Tight',sans-serif;font-weight:500;color:var(--ink)}
+  .bar-cell{position:relative;height:8px;background:var(--ivory);border-radius:4px;overflow:hidden;width:120px}
+  .bar-fill{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(to right,var(--accent),var(--accent-light));border-radius:4px}
+
+  /* Insights */
+  .insight{padding:14px 16px;background:var(--cream);border-radius:10px;margin-bottom:10px;font-size:13.5px;color:var(--ink-soft);line-height:1.55;border-left:3px solid var(--gold);transition:all .2s}
+  .insight:hover{background:var(--paper);transform:translateX(2px)}
+  .insight strong{color:var(--ink);font-weight:600}
+
+  /* Roadmap */
+  .roadmap-list{display:flex;flex-direction:column;gap:10px}
+  .rm{display:grid;grid-template-columns:1fr auto auto;gap:14px;align-items:center;padding:14px 16px;background:var(--cream);border-radius:10px;font-size:13px;transition:all .2s;border:1px solid transparent}
+  .rm:hover{border-color:var(--line);background:var(--paper)}
+  .rm-title{color:var(--ink);font-weight:500}
+  .rm-status{font-size:10px;font-family:'JetBrains Mono',monospace;letter-spacing:.08em;text-transform:uppercase;padding:4px 8px;border-radius:5px;font-weight:600}
+  .rm-status.planned{color:var(--muted);background:rgba(107,111,104,.1)}
+  .rm-status.progress, .rm-status.dev, .rm-status.discussion{color:var(--warn);background:rgba(199,144,38,.12)}
+  .rm-status.research{color:var(--accent);background:rgba(31,61,46,.08)}
+  .rm-quarter{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted)}
+
+  /* Tokenomics donut */
+  .donut-wrap{display:flex;align-items:center;gap:28px}
+  .donut{position:relative;width:200px;height:200px;flex-shrink:0}
+  .donut-legend{display:flex;flex-direction:column;gap:14px;flex:1}
+  .leg-item{display:flex;align-items:flex-start;gap:12px}
+  .leg-color{width:14px;height:14px;border-radius:4px;margin-top:4px;flex-shrink:0}
+  .leg-text{flex:1}
+  .leg-label{font-family:'Fraunces',serif;font-size:14px;font-weight:600;color:var(--ink);line-height:1.2}
+  .leg-pct{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--muted);margin-top:2px}
+  .leg-desc{font-size:11px;color:var(--ink-soft);margin-top:4px;line-height:1.4}
+
+  /* Section header */
+  .section-head{margin:50px 0 24px 0;display:flex;align-items:baseline;justify-content:space-between;gap:24px}
+  .section-head h2{font-family:'Fraunces',serif;font-size:36px;font-weight:500;letter-spacing:-.03em;color:var(--ink);line-height:1.05}
+  .section-head h2 em{font-style:italic;color:var(--accent);font-weight:400}
+  .section-head .label{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted);letter-spacing:.15em;text-transform:uppercase;flex-shrink:0}
+
+  /* Footer */
+  .footer{margin-top:60px;padding-top:24px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--muted);font-family:'JetBrains Mono',monospace}
+
+  /* ====== Responsive ====== */
+  @media (max-width:960px){
+    .hero,.grid-3,.grid-2,.grid-21,.grid-12,.thesis-grid,.pred-grid{grid-template-columns:1fr}
+    .hero h1{font-size:42px}
+    .price-now{font-size:54px}
+    .section-head h2{font-size:28px}
+    .wrap{padding:20px 16px 60px}
+  }
+
+  /* Tooltip for catalyst */
+  .tl-item .tl-expand{max-height:0;overflow:hidden;transition:max-height .3s;font-size:12px;color:var(--accent);font-weight:600;margin-top:4px}
+  .tl-item.show .tl-expand{max-height:80px}
+
+  /* TVL Stats inline */
+  .inline-stats{display:flex;gap:18px;flex-wrap:wrap;margin-top:14px}
+  .inline-stat{display:flex;flex-direction:column}
+  .inline-stat .v{font-family:'JetBrains Mono',monospace;font-size:14px;font-weight:600;color:var(--ink)}
+  .inline-stat .l{font-size:10px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase}
+
+  /* decorative */
+  .corner-mark{position:absolute;top:18px;right:22px;font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--muted);letter-spacing:.1em}
+
+  /* big-hero serif quote-style mark */
+  .hero-card.primary::before{
+    content:"❋";position:absolute;top:24px;right:32px;font-size:32px;color:var(--gold);opacity:.5;font-family:'Fraunces',serif;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- TOP BAR -->
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-mark">R</div>
+      <div class="brand-text">
+        <div class="name">Railgun · RAIL</div>
+        <div class="sub">Privacy Infrastructure · Ethereum L1</div>
+      </div>
+    </div>
+    <div class="topbar-meta">
+      <div><span class="dot"></span>Live · CMC #180</div>
+      <div>26 MAY 2026</div>
+      <div>0xe76c…7a33d</div>
+    </div>
+  </div>
+
+  <!-- HERO -->
+  <div class="hero">
+    <div class="hero-card primary">
+      <div class="eyebrow">Investment Thesis Dashboard · Q2 2026</div>
+      <h1>Privacy, <em>now blessed</em><br/>by Ethereum itself.</h1>
+      <p class="lede">Railgun has graduated from niche privacy tool to the official shielded-pool protocol inside Ethereum's Kohaku wallet SDK — personally unveiled by Vitalik Buterin at Devcon Argentina. With $91.88M TVL (fresh ATH), $4.9M annualized fees, and zero VC unlock cliffs, RAIL is repricing from sector-laggard to sector-defining.</p>
+
+      <div class="price-stack">
+        <div class="price-now">$4.13</div>
+        <div class="price-meta">
+          <div class="price-change">▲ +209.8%  · 7d</div>
+          <div class="price-label">USD · spot</div>
+        </div>
+      </div>
+
+      <div class="quick-stats">
+        <div class="qstat"><span class="lbl">Market Cap</span><span class="val">$237.5M</span></div>
+        <div class="qstat"><span class="lbl">FDV</span><span class="val">$413.0M</span></div>
+        <div class="qstat"><span class="lbl">TVL · ATH</span><span class="val">$91.88M</span></div>
+        <div class="qstat"><span class="lbl">Fees · annualized</span><span class="val">$4.90M</span></div>
+        <div class="qstat"><span class="lbl">Circ / Max Supply</span><span class="val">57.5M / 100M</span></div>
+        <div class="qstat"><span class="lbl">Shielded vol (lifetime)</span><span class="val">$4.00B</span></div>
+      </div>
+    </div>
+
+    <!-- Scoreboard -->
+    <div class="hero-card scoreboard">
+      <div class="eyebrow">Analyst Scorecard</div>
+
+      <div class="gauge-row">
+        <div class="gauge">
+          <svg width="90" height="90" viewBox="0 0 90 90">
+            <circle cx="45" cy="45" r="38" fill="none" stroke="var(--line)" stroke-width="6"/>
+            <circle cx="45" cy="45" r="38" fill="none" stroke="var(--accent)" stroke-width="6" stroke-linecap="round"
+              stroke-dasharray="238.76" stroke-dashoffset="33.43"/>
+          </svg>
+          <div class="val">86</div>
+        </div>
+        <div class="gauge-meta">
+          <div class="title">Growth Score</div>
+          <div class="desc">Strong upward momentum across TVL, fees, narrative</div>
+        </div>
+      </div>
+
+      <div class="gauge-row">
+        <div class="gauge">
+          <svg width="90" height="90" viewBox="0 0 90 90">
+            <circle cx="45" cy="45" r="38" fill="none" stroke="var(--line)" stroke-width="6"/>
+            <circle cx="45" cy="45" r="38" fill="none" stroke="var(--warn)" stroke-width="6" stroke-linecap="round"
+              stroke-dasharray="238.76" stroke-dashoffset="100.28"/>
+          </svg>
+          <div class="val">58</div>
+        </div>
+        <div class="gauge-meta">
+          <div class="title">Risk Score</div>
+          <div class="desc">Moderate · regulatory + liquidity weight most</div>
+        </div>
+      </div>
+
+      <div class="verdict">
+        <div>
+          <div class="label">Outlook · 6-18mo</div>
+          <div class="value">Strongly Bullish</div>
+        </div>
+        <div style="font-family:'JetBrains Mono',monospace;font-size:11px;opacity:.7">CONF · HIGH</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- METRICS ROW -->
+  <div class="grid grid-3">
+    <div class="card">
+      <div class="card-head"><div><div class="title">TVL</div><div class="sub">Total Value Locked · USD</div></div></div>
+      <div class="metric-big">$91.88M</div>
+      <div class="metric-sub">Fresh all-time-high · May 2026</div>
+      <div class="metric-trend up">▲ +318% · 12mo</div>
+    </div>
+    <div class="card">
+      <div class="card-head"><div><div class="title">Annualized Fees</div><div class="sub">Real protocol revenue</div></div></div>
+      <div class="metric-big">$4.90M</div>
+      <div class="metric-sub">5.3% revenue/TVL · top-tier in DeFi</div>
+      <div class="metric-trend up">▲ +176% · 12mo</div>
+    </div>
+    <div class="card">
+      <div class="card-head"><div><div class="title">Shielded Volume</div><div class="sub">Cumulative private txs</div></div></div>
+      <div class="metric-big">$4.00B</div>
+      <div class="metric-sub">$1.6B in 2025 alone · accelerating</div>
+      <div class="metric-trend up">▲ ATH</div>
+    </div>
+  </div>
+
+  <!-- CHARTS SECTION -->
+  <div class="section-head">
+    <h2>Time-series <em>evaluation</em></h2>
+    <div class="label">12 months · monthly close</div>
+  </div>
+
+  <div class="grid grid-21">
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <div class="title">Performance over time</div>
+          <div class="sub">Price · TVL · Fees, indexed for comparison</div>
+        </div>
+      </div>
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-chart="price">Price (USD)</button>
+        <button class="tab" data-chart="tvl">TVL ($M)</button>
+        <button class="tab" data-chart="fees">Fees ($M / month)</button>
+        <button class="tab" data-chart="combined">All Combined</button>
+      </div>
+      <div class="chart-box tall"><canvas id="mainChart"></canvas></div>
+      <div class="inline-stats">
+        <div class="inline-stat"><span class="v">+147%</span><span class="l">Price · 90d</span></div>
+        <div class="inline-stat"><span class="v">+22%</span><span class="l">TVL · 90d</span></div>
+        <div class="inline-stat"><span class="v">+41%</span><span class="l">Fees · 90d</span></div>
+        <div class="inline-stat"><span class="v">$5.66</span><span class="l">ATH</span></div>
+        <div class="inline-stat"><span class="v">$0.23</span><span class="l">ATL</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><div><div class="title">Tokenomics</div><div class="sub">100M max · DAO-controlled mint</div></div></div>
+      <div class="donut-wrap" style="flex-direction:column;align-items:stretch">
+        <div style="display:flex;justify-content:center;margin-bottom:8px">
+          <div class="donut"><canvas id="donutChart"></canvas></div>
+        </div>
+        <div class="donut-legend">
+          <div class="leg-item">
+            <div class="leg-color" style="background:#1f3d2e"></div>
+            <div class="leg-text">
+              <div class="leg-label">DAO Locked</div>
+              <div class="leg-pct">50% · 50M RAIL</div>
+              <div class="leg-desc">Unminted, only released via governance vote</div>
+            </div>
+          </div>
+          <div class="leg-item">
+            <div class="leg-color" style="background:#b8893d"></div>
+            <div class="leg-text">
+              <div class="leg-label">Right to Privacy Fdn</div>
+              <div class="leg-pct">25% · 25M RAIL</div>
+              <div class="leg-desc">Charity-held · dev incentives, no profit motive</div>
+            </div>
+          </div>
+          <div class="leg-item">
+            <div class="leg-color" style="background:#c25a3e"></div>
+            <div class="leg-text">
+              <div class="leg-label">Initial Airdrop</div>
+              <div class="leg-pct">25% · 25M RAIL</div>
+              <div class="leg-desc">To privacy-charity donors (TOR, FSF, RtP Fdn)</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PRICE PREDICTIONS -->
+  <div class="section-head">
+    <h2>Price <em>forecast</em></h2>
+    <div class="label">Scenario analysis · probabilistic</div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <div class="title">EOY 2026 · 2027 Scenarios</div>
+        <div class="sub">Trend-based projection · grounded in TVL growth, Kohaku adoption rate, and historical revenue multiples</div>
+      </div>
+    </div>
+    <div class="pred-grid">
+      <div class="pred-card bear">
+        <div class="pred-label">Bear · EOY 2026</div>
+        <div class="pred-price">$2.50</div>
+        <div class="pred-mult">0.6× from spot</div>
+        <div class="pred-drivers">Privacy narrative fades, Kohaku wallet rollout slips, regulatory headwinds return.</div>
+      </div>
+      <div class="pred-card base">
+        <div class="pred-label">Base · EOY 2026</div>
+        <div class="pred-price">$7.50</div>
+        <div class="pred-mult">1.8× from spot</div>
+        <div class="pred-drivers">Kohaku adopted by 1–2 major wallets, TVL grows to $150M, $8M+ annualized fees.</div>
+      </div>
+      <div class="pred-card bull">
+        <div class="pred-label">Bull · EOY 2026</div>
+        <div class="pred-price">$15.00</div>
+        <div class="pred-mult">3.6× from spot</div>
+        <div class="pred-drivers">MetaMask &amp; Rainbow ship Kohaku integration, multi-chain expansion lands, TVL crosses $250M.</div>
+      </div>
+      <div class="pred-card moon">
+        <div class="pred-label">Moonshot · 2027</div>
+        <div class="pred-price">$30.00</div>
+        <div class="pred-mult">7.3× from spot</div>
+        <div class="pred-drivers">Privacy becomes Ethereum default, RAIL is the standard primitive, $1B+ TVL.</div>
+      </div>
+    </div>
+    <div style="margin-top:20px;padding-top:18px;border-top:1px solid var(--line-soft);font-size:13px;color:var(--ink-soft);line-height:1.6">
+      <strong style="color:var(--ink);font-family:'Fraunces',serif">Reasoning · </strong>
+      Three reinforcing tailwinds: <strong>(1)</strong> EF-blessed distribution via Kohaku, <strong>(2)</strong> clean tokenomics with no VC unlock cliffs, <strong>(3)</strong> genuine revenue at industry-leading TVL efficiency. Primary upside path is wallet-layer adoption translating shielded volume into multi-billion TVL. Primary downside is regulatory shock or Kohaku adoption stalling at the wallet layer. Not financial advice.
+    </div>
+  </div>
+
+  <!-- KOHAKU + CATALYSTS -->
+  <div class="section-head">
+    <h2>Catalysts &amp; <em>Kohaku</em></h2>
+    <div class="label">The thing that changed everything</div>
+  </div>
+
+  <div class="grid grid-12">
+    <div class="card" style="background:linear-gradient(180deg, #fffdf6 0%, #f5f1e8 100%);position:relative">
+      <div class="corner-mark">琥珀</div>
+      <div class="card-head" style="margin-bottom:18px">
+        <div>
+          <div class="title">Kohaku</div>
+          <div class="sub">Ethereum Foundation's privacy wallet SDK</div>
+        </div>
+      </div>
+      <p style="font-size:14px;color:var(--ink-soft);line-height:1.6;margin-bottom:18px">
+        Unveiled by Vitalik at <strong>Devcon Argentina (Nov 2025)</strong>, Kohaku is the official open-source SDK and reference implementation for privacy-preserving Ethereum wallets. Railgun is the <strong>first shielded-pool protocol</strong> integrated, with operational ERC-4337 mempool relaying.
+      </p>
+      <div style="background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:14px">
+        <div style="font-family:'Fraunces',serif;font-style:italic;font-size:14px;color:var(--ink);line-height:1.5">"Privacy is freedom. It gives us space to live our lives without worrying how our actions will be perceived."</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:8px;font-family:'JetBrains Mono',monospace">— Vitalik Buterin · Devcon AR · Nov 2025</div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div style="background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:12px">
+          <div style="font-size:10px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase">Privacy Cluster</div>
+          <div style="font-family:'Fraunces',serif;font-size:22px;font-weight:600;color:var(--ink);margin-top:2px">47</div>
+          <div style="font-size:11px;color:var(--ink-soft)">EF engineers on privacy</div>
+        </div>
+        <div style="background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:12px">
+          <div style="font-size:10px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase">EF Stake</div>
+          <div style="font-family:'Fraunces',serif;font-size:22px;font-weight:600;color:var(--ink);margin-top:2px">50K</div>
+          <div style="font-size:11px;color:var(--ink-soft);">RAIL staked by EF</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <div class="title">Catalyst timeline</div>
+          <div class="sub">Key events shaping the RAIL repricing · click any event for detail</div>
+        </div>
+      </div>
+      <div class="timeline" id="timeline">
+        <!-- populated by JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- COMPETITIVE LANDSCAPE -->
+  <div class="section-head">
+    <h2>Competitive <em>landscape</em></h2>
+    <div class="label">Privacy sector · TVL &amp; revenue</div>
+  </div>
+
+  <div class="grid grid-2">
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <div class="title">TVL vs. Annualized Fees</div>
+          <div class="sub">Among Ethereum privacy protocols</div>
+        </div>
+      </div>
+      <div class="chart-box"><canvas id="compChart"></canvas></div>
+      <div style="margin-top:14px;font-size:12px;color:var(--ink-soft);line-height:1.5">
+        Railgun runs in the <strong>most efficient zone</strong> — high fee output per dollar of TVL. Tornado holds more TVL but is sanctioned (zero new fees). Aztec Connect deprecated. <strong>RAIL is effectively the only credible, growing, fee-generating privacy protocol on Ethereum.</strong>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <div class="title">Sector ranking</div>
+          <div class="sub">Privacy protocols on Ethereum · May 2026</div>
+        </div>
+      </div>
+      <table class="comp-table">
+        <thead>
+          <tr><th>Protocol</th><th>TVL ($M)</th><th></th><th>Fees/yr</th><th>Status</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Tornado Cash</td><td>$591.8M</td><td><div class="bar-cell"><div class="bar-fill" style="width:100%"></div></div></td><td>$0</td><td>Sanctioned</td></tr>
+          <tr class="highlight"><td>Railgun</td><td>$91.9M</td><td><div class="bar-cell"><div class="bar-fill" style="width:15.5%"></div></div></td><td>$4.9M</td><td>Active growth</td></tr>
+          <tr><td>Zama</td><td>$27.8M</td><td><div class="bar-cell"><div class="bar-fill" style="width:4.7%"></div></div></td><td>$0.8M</td><td>FHE entrant</td></tr>
+          <tr><td>Aztec Connect</td><td>$6.0M</td><td><div class="bar-cell"><div class="bar-fill" style="width:1.0%"></div></div></td><td>$0.1M</td><td>Deprecated</td></tr>
+          <tr><td>Privacy Pools</td><td>$5.9M</td><td><div class="bar-cell"><div class="bar-fill" style="width:1.0%"></div></div></td><td>$0.2M</td><td>0xbow / new</td></tr>
+          <tr><td>Hinkal</td><td>$0.8M</td><td><div class="bar-cell"><div class="bar-fill" style="width:0.1%"></div></div></td><td>$0.05M</td><td>Small</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- INVESTMENT THESIS -->
+  <div class="section-head">
+    <h2>Why <em>invest</em> in RAIL</h2>
+    <div class="label">Six-part investment thesis</div>
+  </div>
+
+  <div class="thesis-grid">
+    <div class="thesis-card">
+      <div class="num">01</div>
+      <div class="ttl">Endorsed by the Ethereum Foundation itself</div>
+      <div class="dtl">EF doesn't pick favorites lightly. Including Railgun as the flagship shielded-pool inside Kohaku is the highest possible signal. Vitalik personally demoed it at Devcon. The EF also stakes 50K RAIL.</div>
+    </div>
+    <div class="thesis-card">
+      <div class="num">02</div>
+      <div class="ttl">Real revenue, not vapor</div>
+      <div class="dtl">$4.9M annualized fees on $91.88M TVL is a 5%+ revenue/TVL ratio, beating most of DeFi. P/F of ~16× is cheap for infrastructure at the center of a sector-defining narrative.</div>
+    </div>
+    <div class="thesis-card">
+      <div class="num">03</div>
+      <div class="ttl">Privacy is structurally underweighted</div>
+      <div class="dtl">Post-Tornado sanctions, the whole privacy sector was de-rated. Tornado sanctioned, Aztec Connect deprecated. Railgun is effectively the only credible privacy protocol left with traction — and Vitalik's blessing.</div>
+    </div>
+    <div class="thesis-card">
+      <div class="num">04</div>
+      <div class="ttl">Distribution via wallets, not CEX listings</div>
+      <div class="dtl">Most tokens grow via CEX listings. RAIL grows via wallet integrations. Every MetaMask/Rainbow user who adopts Kohaku becomes a potential Railgun user — measured in tens of millions of wallets.</div>
+    </div>
+    <div class="thesis-card">
+      <div class="num">05</div>
+      <div class="ttl">DAO-controlled supply, no VC dump</div>
+      <div class="dtl">50% of supply is locked at the DAO and only mintable by governance vote. No VC unlock cliff. No team dump risk. Token holders are the deciders — closer to BTC-style supply discipline.</div>
+    </div>
+    <div class="thesis-card">
+      <div class="num">06</div>
+      <div class="ttl">Staker yield is real</div>
+      <div class="dtl">2% of treasury distributed to stakers every 2 weeks (~52% of treasury annually). With a growing treasury, this is meaningful real yield — not inflation-funded farming.</div>
+    </div>
+  </div>
+
+  <!-- INSIGHTS + RISKS -->
+  <div class="section-head">
+    <h2>Non-obvious <em>insights</em></h2>
+    <div class="label">High-signal observations</div>
+  </div>
+
+  <div class="card">
+    <div class="insight"><strong>Mispriced vs. fundamentals.</strong> Railgun's revenue/TVL ratio (~5%) outperforms most major DeFi protocols including Uniswap, Aave, and Lido — yet trades at a fraction of their valuation multiples.</div>
+    <div class="insight"><strong>Picking the winner.</strong> The Ethereum Foundation's choice of Railgun (over Privacy Pools, Tornado, others) inside Kohaku is essentially picking the winner of the privacy primitive war. Path-dependent dominance is now in play.</div>
+    <div class="insight"><strong>Different growth curve.</strong> RAIL is the only major privacy-focused token whose adoption growth is gated by wallet integrations, not exchange listings. A longer — but more durable — growth curve than typical alts.</div>
+    <div class="insight"><strong>Soft burn dynamics.</strong> The 50% DAO-locked supply functions as a "soft burn": real circulating dilution requires governance approval. Closer to BTC-style supply discipline than most altcoins.</div>
+    <div class="insight"><strong>Reflexive Vitalik flywheel.</strong> Vitalik Buterin's repeated personal use of Railgun (e.g., $2.6M transfer in June 2025) plus EF staking creates a unique narrative-reinforcement loop driven by the most credible voice in Ethereum.</div>
+    <div class="insight"><strong>Wallet penetration is tiny.</strong> Despite $4B+ lifetime shielded volume, fewer than 100K wallets have ever used Railgun. Mainstreaming privacy at the wallet layer is a massive expansion vector.</div>
+    <div class="insight"><strong>TVL is organic.</strong> May 2026's TVL ATH was driven by genuine shielded flow, not yield-farming incentives. Every dollar in the protocol is there for the product, not mercenary rewards.</div>
+  </div>
+
+  <!-- RISKS + ROADMAP -->
+  <div class="grid grid-2" style="margin-top:24px">
+    <div class="card">
+      <div class="card-head"><div><div class="title">Risks</div><div class="sub">What could go wrong</div></div></div>
+      <div class="risk-list">
+        <div class="risk high">
+          <div class="risk-sev">High</div>
+          <div><div class="risk-title">Regulatory tail risk</div><div class="risk-detail">Privacy protocols remain politically sensitive. Despite the March 2026 Treasury softening, future sanctions are possible. ZachXBT-type investigations also occasionally trace through Railgun.</div></div>
+        </div>
+        <div class="risk medium">
+          <div class="risk-sev">Med</div>
+          <div><div class="risk-title">Kohaku wallet adoption execution</div><div class="risk-detail">Kohaku is an SDK — actual end-user adoption depends on MetaMask, Rainbow, etc. integrating it. Timelines could slip. Wallet teams move slowly.</div></div>
+        </div>
+        <div class="risk medium">
+          <div class="risk-sev">Med</div>
+          <div><div class="risk-title">Competition from Aztec L2 &amp; Zama</div><div class="risk-detail">Aztec L2 (live since Nov 2025) offers privacy-by-default L2. Zama uses FHE. Railgun must defend its position against both.</div></div>
+        </div>
+        <div class="risk medium">
+          <div class="risk-sev">Med</div>
+          <div><div class="risk-title">Audit/security coverage</div><div class="risk-detail">CoinGecko security score is only 39%. Audit coverage and bug bounty programs need strengthening to match the value at stake.</div></div>
+        </div>
+        <div class="risk medium">
+          <div class="risk-sev">Med</div>
+          <div><div class="risk-title">Liquidity is thin</div><div class="risk-detail">$5–9M daily volume on a $228M market cap means extreme volatility on both sides. Position sizing matters.</div></div>
+        </div>
+        <div class="risk low">
+          <div class="risk-sev">Low</div>
+          <div><div class="risk-title">Cyclical privacy narrative</div><div class="risk-detail">Privacy has historically been cyclical (Zcash, Monero). Narrative fatigue is possible if no fresh catalysts land in late 2026.</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><div><div class="title">2026 Roadmap</div><div class="sub">What ships next</div></div></div>
+      <div class="roadmap-list">
+        <div class="rm"><div class="rm-title">Kohaku SDK production wallets (MetaMask, Rainbow)</div><div class="rm-status dev">Active dev</div><div class="rm-quarter">Ongoing</div></div>
+        <div class="rm"><div class="rm-title">Arbitrum deeper integration</div><div class="rm-status progress">In progress</div><div class="rm-quarter">Q2 2026</div></div>
+        <div class="rm"><div class="rm-title">Solana deployment</div><div class="rm-status planned">Planned</div><div class="rm-quarter">Q3 2026</div></div>
+        <div class="rm"><div class="rm-title">NEAR deployment</div><div class="rm-status planned">Planned</div><div class="rm-quarter">Q3 2026</div></div>
+        <div class="rm"><div class="rm-title">Ledger hardware wallet support</div><div class="rm-status discussion">Discussion</div><div class="rm-quarter">Q3 2026</div></div>
+        <div class="rm"><div class="rm-title">Private lending vaults</div><div class="rm-status research">Research</div><div class="rm-quarter">Q4 2026</div></div>
+        <div class="rm"><div class="rm-title">Metis deployment</div><div class="rm-status planned">Planned</div><div class="rm-quarter">Q4 2026</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <div class="footer">
+    <div>RAIL Investment Dashboard · v2026.05 · Not financial advice · DYOR</div>
+    <div>Sources: DefiLlama · CoinGecko · CMC · Messari · Ethereum Foundation</div>
+  </div>
+
+</div>
+
+<script>
+  // ============ DATA ============
+  const months = ["Jun 25","Jul 25","Aug 25","Sep 25","Oct 25","Nov 25","Dec 25","Jan 26","Feb 26","Mar 26","Apr 26","May 26"];
+  const prices = [0.78,0.85,0.92,1.15,3.85,4.20,2.10,1.95,1.62,1.45,1.55,4.13];
+  const tvl    = [22,28,35,42,58,72,68,75,78,82,88,91.88];
+  const fees   = [0.18,0.22,0.28,0.32,0.85,0.92,0.48,0.38,0.36,0.34,0.41,0.48];
+
+  const inkColor = '#1a1f1c';
+  const accent = '#1f3d2e';
+  const accentLight = '#2d5740';
+  const gold = '#b8893d';
+  const rust = '#c25a3e';
+  const lineColor = '#d9d2c1';
+  const mutedColor = '#6b6f68';
+
+  // Common chart defaults
+  Chart.defaults.font.family = "'Inter Tight', sans-serif";
+  Chart.defaults.color = mutedColor;
+  Chart.defaults.borderColor = lineColor;
+
+  // ============ MAIN CHART ============
+  const mainCtx = document.getElementById('mainChart').getContext('2d');
+
+  function gradient(ctx, color1, color2) {
+    const g = ctx.createLinearGradient(0,0,0,340);
+    g.addColorStop(0, color1);
+    g.addColorStop(1, color2);
+    return g;
+  }
+
+  const datasets = {
+    price: [{
+      label:'Price (USD)', data:prices, borderColor:accent, backgroundColor:gradient(mainCtx,'rgba(31,61,46,0.18)','rgba(31,61,46,0.01)'),
+      fill:true, tension:.35, borderWidth:2.5, pointRadius:4, pointBackgroundColor:accent, pointBorderColor:'#fff', pointBorderWidth:2, pointHoverRadius:7
+    }],
+    tvl: [{
+      label:'TVL ($M)', data:tvl, borderColor:gold, backgroundColor:gradient(mainCtx,'rgba(184,137,61,0.22)','rgba(184,137,61,0.01)'),
+      fill:true, tension:.35, borderWidth:2.5, pointRadius:4, pointBackgroundColor:gold, pointBorderColor:'#fff', pointBorderWidth:2, pointHoverRadius:7
+    }],
+    fees: [{
+      label:'Fees ($M/mo)', data:fees, borderColor:rust, backgroundColor:gradient(mainCtx,'rgba(194,90,62,0.20)','rgba(194,90,62,0.01)'),
+      fill:true, tension:.35, borderWidth:2.5, pointRadius:4, pointBackgroundColor:rust, pointBorderColor:'#fff', pointBorderWidth:2, pointHoverRadius:7
+    }],
+    combined: [
+      {label:'Price (USD)', data:prices, borderColor:accent, backgroundColor:'transparent', fill:false, tension:.35, borderWidth:2.5, pointRadius:3, pointBackgroundColor:accent, yAxisID:'y1'},
+      {label:'TVL ($M)', data:tvl, borderColor:gold, backgroundColor:'transparent', fill:false, tension:.35, borderWidth:2.5, pointRadius:3, pointBackgroundColor:gold, yAxisID:'y2'},
+      {label:'Fees ($M/mo)', data:fees, borderColor:rust, backgroundColor:'transparent', fill:false, tension:.35, borderWidth:2.5, pointRadius:3, pointBackgroundColor:rust, yAxisID:'y3', borderDash:[]}
+    ]
+  };
+
+  const mainChart = new Chart(mainCtx, {
+    type:'line',
+    data:{labels:months, datasets:datasets.price},
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      interaction:{intersect:false, mode:'index'},
+      plugins:{
+        legend:{display:false},
+        tooltip:{
+          backgroundColor:'#fffdf6',
+          titleColor:inkColor, bodyColor:inkColor, borderColor:lineColor, borderWidth:1,
+          padding:12, titleFont:{family:"'Fraunces', serif",size:14,weight:'600'},
+          bodyFont:{family:"'JetBrains Mono', monospace",size:12},
+          displayColors:true, boxPadding:6, cornerRadius:8
+        }
+      },
+      scales:{
+        x:{grid:{display:false},ticks:{font:{size:11}}},
+        y:{grid:{color:lineColor, drawBorder:false}, ticks:{font:{size:11, family:"'JetBrains Mono', monospace"}}}
+      }
+    }
+  });
+
+  // tab switching
+  document.querySelectorAll('.tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+      tab.classList.add('active');
+      const key = tab.dataset.chart;
+      mainChart.data.datasets = datasets[key];
+      mainChart.options.scales = (key === 'combined') ? {
+        x:{grid:{display:false}},
+        y1:{type:'linear', position:'left', grid:{color:lineColor}, ticks:{font:{family:"'JetBrains Mono', monospace",size:10}, color:accent}, title:{display:true, text:'Price', color:accent, font:{size:10}}},
+        y2:{type:'linear', position:'right', grid:{display:false}, ticks:{font:{family:"'JetBrains Mono', monospace",size:10}, color:gold}, title:{display:true, text:'TVL', color:gold, font:{size:10}}},
+        y3:{type:'linear', position:'right', grid:{display:false}, ticks:{display:false}, offset:true}
+      } : {
+        x:{grid:{display:false}, ticks:{font:{size:11}}},
+        y:{grid:{color:lineColor, drawBorder:false}, ticks:{font:{size:11, family:"'JetBrains Mono', monospace"}}}
+      };
+      mainChart.options.plugins.legend.display = (key === 'combined');
+      mainChart.update();
+    });
+  });
+
+  // ============ DONUT ============
+  const donutCtx = document.getElementById('donutChart').getContext('2d');
+  new Chart(donutCtx, {
+    type:'doughnut',
+    data:{
+      labels:['DAO Locked','Right to Privacy Foundation','Airdrop'],
+      datasets:[{data:[50,25,25], backgroundColor:[accent,gold,rust], borderColor:'#fffdf6', borderWidth:4, hoverOffset:8}]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:true, cutout:'68%',
+      plugins:{
+        legend:{display:false},
+        tooltip:{
+          backgroundColor:'#fffdf6', titleColor:inkColor, bodyColor:inkColor,
+          borderColor:lineColor, borderWidth:1, padding:12, cornerRadius:8,
+          callbacks:{label:(c)=>` ${c.label}: ${c.parsed}%`}
+        }
+      }
+    }
+  });
+
+  // ============ COMPETITOR CHART (bubble/scatter) ============
+  const compCtx = document.getElementById('compChart').getContext('2d');
+  const compData = [
+    {name:'Tornado Cash', tvl:591.82, fees:0.01, r:24, color:'#9aa099'},
+    {name:'Railgun', tvl:91.88, fees:4.9, r:30, color:accent},
+    {name:'Zama', tvl:27.75, fees:0.8, r:14, color:gold},
+    {name:'Aztec Connect', tvl:5.99, fees:0.1, r:9, color:'#9aa099'},
+    {name:'Privacy Pools', tvl:5.94, fees:0.2, r:10, color:rust},
+    {name:'Hinkal', tvl:0.78, fees:0.05, r:7, color:'#9aa099'}
+  ];
+
+  new Chart(compCtx, {
+    type:'bubble',
+    data:{
+      datasets: compData.map(d => ({
+        label: d.name,
+        data: [{x:d.tvl, y:d.fees, r:d.r}],
+        backgroundColor: d.color + 'cc',
+        borderColor: d.color,
+        borderWidth: 2
+      }))
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{
+        legend:{position:'bottom', labels:{font:{size:11}, boxWidth:10, padding:10}},
+        tooltip:{
+          backgroundColor:'#fffdf6', titleColor:inkColor, bodyColor:inkColor,
+          borderColor:lineColor, borderWidth:1, padding:12, cornerRadius:8,
+          callbacks:{
+            title:(items)=>items[0].dataset.label,
+            label:(c)=>` TVL: $${c.parsed.x}M · Fees/yr: $${c.parsed.y}M`
+          }
+        }
+      },
+      scales:{
+        x:{type:'logarithmic', title:{display:true, text:'TVL (USD, log scale)', font:{size:11}, color:mutedColor}, grid:{color:lineColor}, ticks:{font:{family:"'JetBrains Mono', monospace",size:10}}},
+        y:{title:{display:true, text:'Annualized Fees ($M)', font:{size:11}, color:mutedColor}, grid:{color:lineColor}, ticks:{font:{family:"'JetBrains Mono', monospace",size:10}}}
+      }
+    }
+  });
+
+  // ============ CATALYSTS TIMELINE ============
+  const catalysts = [
+    {date:'Oct 2025', title:'Kohaku Integration', desc:'Ethereum Foundation announces Kohaku — privacy wallet SDK with Railgun as first shielded-pool integration. RAIL rallies 300%.', impact:'transformational'},
+    {date:'Nov 2025', title:'Devcon Argentina Demo', desc:'Vitalik Buterin personally unveils Kohaku at Devcon; live demo shields publicly visible funds via Railgun.', impact:'high'},
+    {date:'Oct 2025', title:'$4B Lifetime Shielded Volume', desc:'Railgun crosses $4B in total private transaction volume; $1.6B in 2025 alone.', impact:'high'},
+    {date:'Jun 2025', title:'EF Stakes 50K RAIL', desc:'Ethereum Foundation stakes 50,000 RAIL to support the protocol — institutional backing signal.', impact:'high'},
+    {date:'Oct 2025', title:'Private Multi-sig (FROST)', desc:'Released private multi-sig wallet on Ethereum using FROST — feature requested by Vitalik.', impact:'medium'},
+    {date:'May 2026', title:'Kohaku SDK alpha.21', desc:'ERC-4337 mempool relaying for private Railgun transactions becomes operational. Wallet integration begins.', impact:'high'},
+    {date:'May 2026', title:'Fresh TVL ATH $91.88M', desc:'New all-time-high TVL with 5% revenue/TVL ratio — among the best in DeFi.', impact:'high'},
+    {date:'Apr 2026', title:'Ledger Integration Talks', desc:'Active discussions to integrate Railgun with Ledger hardware wallets — removes self-custody friction.', impact:'medium'},
+    {date:'Mar 2026', title:'US Treasury Stance Shift', desc:'US Treasury acknowledges legitimate privacy uses for mixers — reduces regulatory overhang.', impact:'medium'}
+  ];
+
+  const tlEl = document.getElementById('timeline');
+  catalysts.forEach(c => {
+    const div = document.createElement('div');
+    div.className = `tl-item ${c.impact}`;
+    div.innerHTML = `
+      <div class="tl-date">${c.date}</div>
+      <div class="tl-title">${c.title}</div>
+      <div class="tl-desc">${c.desc}</div>
+    `;
+    div.addEventListener('click', ()=>div.classList.toggle('show'));
+    tlEl.appendChild(div);
+  });
+</script>
+</body>
+</html>
